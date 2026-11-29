@@ -32,6 +32,16 @@
 
 # Carte Gazpar
 
+[![Release](https://img.shields.io/github/v/release/Marlboro62/gazpar-card)](https://github.com/Marlboro62/gazpar-card/releases)
+[![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://hacs.xyz/)
+[![Marketplace Default](https://img.shields.io/badge/Marketplace-Default-41BDF5.svg)](https://www.home-assistant.io/integrations/marketplace/)
+[![Licence](https://img.shields.io/github/license/Marlboro62/gazpar-card)](LICENSE)
+[![Home Assistant 2024.1+](https://img.shields.io/badge/Home%20Assistant-2024.1%2B-41BDF5.svg)](https://www.home-assistant.io/)
+
+[![CI](https://img.shields.io/github/actions/workflow/status/Marlboro62/gazpar-card/release.yml?branch=main&label=CI)](https://github.com/Marlboro62/gazpar-card/actions/workflows/release.yml)
+[![Activité des commits](https://img.shields.io/github/commit-activity/y/Marlboro62/gazpar-card)](https://github.com/Marlboro62/gazpar-card/commits/main)
+[![Forum HACF](https://img.shields.io/badge/forum-HACF-green.svg)](https://forum.hacf.fr/t/84944)
+
 Carte Lovelace pour la consommation de **gaz lue en direct** par un capteur branché sur le compteur **Gazpar** : LiXee **ZiPulses** (Zigbee), compteur d'impulsions **ESPHome**, ou tout autre compteur de gaz cumulé dans Home Assistant.
 
 Même présentation que la [Carte ZLinky](https://github.com/Marlboro62/ZLinky-Card) et la [Carte Enedis Linky New](https://github.com/Marlboro62/content-card-linky-new), sans GRDF : tout vient des statistiques de Home Assistant, donc sans les un à trois jours de retard des relevés GRDF.
