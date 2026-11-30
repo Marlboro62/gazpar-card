@@ -15,7 +15,7 @@
  * © 2026 Marlboro62.
  */
 (() => {
-const CARD_VERSION = "0.5.0-beta.1";
+const CARD_VERSION = "0.5.0-beta.2";
 
 /* ------------------------------------------------------------- affichage */
 
@@ -380,7 +380,7 @@ const WHEEL_STYLE = `<style>
 </style>`;
 
 function makeEditor(schema, labels, defaults, colors = []) {
-  const hasDays = schema.some((s) => s.name === "days");
+  const hasDays = schema.some(function has(s) { return s.name === "days" || (s.schema || []).some(has); });
   return class extends HTMLElement {
     setConfig(config) {
       this._config = { ...config };
@@ -760,6 +760,7 @@ const GZ_DEFAULTS = {
   show_live: true,
   show_totals: true,
   show_chart: true,
+  chart_totals: true,
   live_open: true,
   totals_open: true,
   chart_open: true,
@@ -770,6 +771,9 @@ const GZ_DEFAULTS = {
 };
 
 const GZ_STYLE = `<style>
+.plot.tp { container-type: inline-size; margin-top: 14px; }
+.plot .tot { position: absolute; transform: translate(-50%, -100%); margin-top: -2px; display: none; pointer-events: none;
+  font-size: calc(.6rem * var(--fs, 1)); line-height: 1; color: var(--med-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 ha-card.gas { --med-gas: #ff8f3d; --med-gas-core: #ffd25a; }
 ha-card.gas.light { --med-gas: #d4630f; --med-gas-core: #e0a10a; }
 .brand .flame { fill: var(--med-gas); } .brand .core { fill: var(--med-gas-core); }
@@ -1379,9 +1383,9 @@ class GazparCard extends HTMLElement {
     if (c.show_flow !== false && flow && GZ.num(flow.state) !== null) chips.push(chip("Débit", `${fmt(GZ.num(flow.state), 2)} ${esc(flow.attributes?.unit_of_measurement || "")}`, "", c.flow_entity));
     if (factor && c.show_conversion !== false) chips.push(chip("Conversion", `${fmt(factor.value, 2)} kWh/m³`, "", factor.src === "carte" ? "Coefficient saisi dans la carte" : `Coefficient lu dans ${factor.src}`));
     if (price && c.show_price !== false) chips.push(chip("Prix", `${fmt(price.value, 4)} €/${price.per === "kwh" ? "kWh" : "m³"}`, "", `Prix ${price.src}`));
+    if (c.show_price !== false && factor && price && price.per === "kwh") chips.push(chip("Prix du m³", `${fmt(price.value * factor.value, 3)} €`, "", "Prix du kWh × coefficient de conversion"));
     const tax = this._taxInfo;
     if (tax && c.show_tax !== false) chips.push(chip("Taxe conso.", `${fmt(tax.value, 4)} €/kWh`, "", `Taxe sur la consommation ${tax.src}`));
-    if (c.show_price !== false && factor && price && price.per === "kwh") chips.push(chip("Prix du m³", `${fmt(price.value * factor.value, 3)} €`, "", "Prix du kWh × coefficient de conversion"));
     if (!chips.length) return "";
     const open = this._isOpen("live");
     const summary = c.show_index === false ? "" : idx?.m3 !== null && idx?.m3 !== undefined ? `Index ${fmt(idx.m3, 2)} m³` : idx?.kwh !== null && idx?.kwh !== undefined ? `Index ${fmt(idx.kwh, 0)} kWh` : "";
@@ -1457,10 +1461,13 @@ class GazparCard extends HTMLElement {
       const name = d.date.toLocaleDateString("fr-FR", { weekday: n > 14 ? "narrow" : "short" }).replace(".", "");
       return `<button class="day ${d.i === this._selected ? "on" : ""}" data-i="${d.i}"><span>${name}</span><b>${d.date.getDate()}</b></button>`;
     }).join("");
+    const totals = this._config.chart_totals === false ? "" : `<style>@container (min-width: ${n * 26}px) { .plot .tot { display: block; } }</style>`
+      + chrono.map((d, k) => ((d[u] || 0) > 0
+        ? `<span class="tot" style="left:${(k + 0.5) * slot}%;top:${100 - ((d[u] || 0) / max) * 100}%">${fmt(d[u], d[u] < 10 ? 1 : 0)}</span>` : "")).join("");
     return `<section class="chart${scale.gutter ? " scaled" : ""}">
       <div class="chart-h"><span>${n} derniers jours${scale.gutter ? ` · ${unitL}` : ""}</span>
         <span class="legend"><i class="k-gas"></i>Gaz</span></div>
-      <div class="plot">${scale.gutter}<svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" role="img" aria-label="Consommation de gaz des ${n} derniers jours">${scale.grid}${bars}</svg></div>
+      <div class="plot${totals ? " tp" : ""}">${scale.gutter}<svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" role="img" aria-label="Consommation de gaz des ${n} derniers jours">${scale.grid}${bars}</svg>${totals}</div>
       <div class="days" style="grid-template-columns:repeat(${n},1fr)">${labels}</div>
     </section>`;
   }
@@ -1540,7 +1547,7 @@ const gzStyle = (c) => {
 
 /* --------------------------------------------------------------- éditeur */
 
-const GZ_SCHEMA = [
+const GZ_FIELDS = [
   { name: "entity", required: true, selector: { entity: { domain: "sensor" } } },
   { name: "title", selector: { text: {} } },
   { name: "meter", selector: { select: { mode: "dropdown", options: [
@@ -1568,17 +1575,14 @@ const GZ_SCHEMA = [
   { name: "flow_entity", selector: { entity: { domain: "sensor" } } },
   { name: "live_minutes", selector: { number: { min: 1, max: 60, step: 1, mode: "box", unit_of_measurement: "min" } } },
   SCHEMA.find((s) => s.name === "days"),
-  // bloc dépliable de l'éditeur : un interrupteur par information
-  { type: "expandable", name: "", flatten: true, title: "Informations affichées (afficher / cacher)", schema: [
-    { name: "show_subtitle", selector: { boolean: {} } },
-    { name: "subtitle", selector: { text: {} } },
-    { name: "show_status", selector: { boolean: {} } },
-    { name: "show_index", selector: { boolean: {} } },
-    { name: "show_flow", selector: { boolean: {} } },
-    { name: "show_conversion", selector: { boolean: {} } },
-    { name: "show_price", selector: { boolean: {} } },
-    { name: "show_tax", selector: { boolean: {} } },
-  ] },
+  { name: "show_subtitle", selector: { boolean: {} } },
+  { name: "subtitle", selector: { text: {} } },
+  { name: "show_status", selector: { boolean: {} } },
+  { name: "show_index", selector: { boolean: {} } },
+  { name: "show_flow", selector: { boolean: {} } },
+  { name: "show_conversion", selector: { boolean: {} } },
+  { name: "show_price", selector: { boolean: {} } },
+  { name: "show_tax", selector: { boolean: {} } },
   { name: "show_details", selector: { boolean: {} } },
   { name: "show_scale", selector: { boolean: {} } },
   { name: "show_live", selector: { boolean: {} } },
@@ -1586,12 +1590,28 @@ const GZ_SCHEMA = [
   { name: "show_totals", selector: { boolean: {} } },
   { name: "totals_open", selector: { boolean: {} } },
   { name: "show_chart", selector: { boolean: {} } },
+  { name: "chart_totals", selector: { boolean: {} } },
   { name: "chart_open", selector: { boolean: {} } },
   { name: "show_week", selector: { boolean: {} } },
   { name: "tiles_horizontal", selector: { boolean: {} } },
   SCHEMA.find((s) => s.name === "theme"),
   SCHEMA.find((s) => s.name === "font_size"),
 ].filter(Boolean);
+
+/** Éditeur rangé dans l'ordre de la carte, par blocs dépliables. */
+const GZ_SCHEMA = [
+  ["Compteur de gaz", ["entity", "meter", "pulse_volume", "index_offset", "conversion_factor", "conversion_entity", "unit", "flow_entity"], true],
+  ["Apparence", ["theme", "font_size"]],
+  ["En-tête : titre, sous-titre et état", ["title", "show_subtitle", "subtitle", "show_status", "live_minutes"]],
+  ["Jour affiché et heure par heure", ["show_scale", "show_details"]],
+  ["Coûts et prix", ["show_cost", "price", "price_entity", "energy_prices", "subscription_price", "consumption_tax", "consumption_tax_entity"]],
+  ["Compteur", ["show_live", "live_open", "show_index", "show_flow", "show_conversion", "show_price", "show_tax"]],
+  ["Semaine, mois et année", ["show_totals", "totals_open", "show_week", "tiles_horizontal"]],
+  ["Historique", ["show_chart", "chart_open", "days", "chart_totals"]],
+].map(([title, names, expanded]) => ({
+  type: "expandable", name: "", flatten: true, title, expanded: !!expanded,
+  schema: names.map((n) => GZ_FIELDS.find((f) => f.name === n)).filter(Boolean),
+}));
 
 const GZ_LABELS = {
   ...LABELS,
@@ -1628,6 +1648,7 @@ const GZ_LABELS = {
   totals_open: "Section « Semaine, mois et année » ouverte au départ",
   show_chart: "Afficher la section « Historique » (graphique des derniers jours)",
   chart_open: "Section « Historique » ouverte au départ",
+  chart_totals: "Afficher le total au-dessus des barres quand elles sont assez larges (7 jours sur un téléphone)",
   show_week: "Afficher la semaine en cours et la semaine dernière",
   tiles_horizontal: "Cases en 3 colonnes (avec la semaine)",
 };
