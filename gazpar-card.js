@@ -15,7 +15,7 @@
  * © 2026 Marlboro62.
  */
 (() => {
-const CARD_VERSION = "0.4.1-beta.1";
+const CARD_VERSION = "0.4.1";
 
 /* ------------------------------------------------------------- affichage */
 
