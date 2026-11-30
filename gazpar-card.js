@@ -15,7 +15,7 @@
  * © 2026 Marlboro62.
  */
 (() => {
-const CARD_VERSION = "0.4.0";
+const CARD_VERSION = "0.4.1-beta.1";
 
 /* ------------------------------------------------------------- affichage */
 
@@ -1099,20 +1099,26 @@ class GazparCard extends HTMLElement {
       if (!sel.length || sel.length < cover * span) return null;
       return sel.reduce((t, d) => t + d[u], 0);
     };
-    const monday = new Date(today.getTime() - ((today.getDay() + 6) % 7) * GZ.DAY);
     const y = now.getFullYear(), m = now.getMonth();
     const evo = (cur, ref) => (cur !== null && ref ? ((cur - ref) / ref) * 100 : null);
     const lm = sum(new Date(y, m - 1, 1), new Date(y, m, 0));
     const lmLy = sum(new Date(y - 1, m - 1, 1), new Date(y - 1, m, 0), 0.9);
     const cy = sum(new Date(y, 0, 1), today);
     const cyLy = sum(new Date(y - 1, 0, 1), new Date(y - 1, today.getMonth(), today.getDate()), 0.9);
-    const lw = sum(new Date(monday.getTime() - 7 * GZ.DAY), new Date(monday.getTime() - GZ.DAY));
     const last30 = all.filter((d) => !d.today && d[u] !== null).slice(0, 30);
+    // semaine du lundi à maintenant (aujourd'hui compris) ; comparaison sur les jours complets seulement, donc pas le lundi.
+    // jours comptés au calendrier : une semaine de changement d'heure ne décale rien
+    const plus = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+    const day0 = GZ.dayOf(now), yest = plus(day0, -1), wMon = plus(day0, -((day0.getDay() + 6) % 7));
+    const wDone = yest >= wMon ? sum(wMon, yest) : null;
+    const wLive = all.find((d) => d.today)?.[u] ?? null;
+    const wSame = yest >= wMon && sum(wMon, yest, 1) !== null ? sum(plus(wMon, -7), plus(yest, -7), 1) : null;
     return {
-      current_week: today >= monday ? sum(monday, today) : null,
-      week_days: Math.round((today - monday) / GZ.DAY) + 1,
-      last_week: lw,
-      last_week_same: sum(new Date(monday.getTime() - 7 * GZ.DAY), new Date(today.getTime() - 7 * GZ.DAY), 1),
+      week_monday: wMon,
+      current_week: wDone === null && wLive === null ? null : (wDone || 0) + (wLive || 0),
+      current_week_done: wDone,
+      last_week_same: wSame,
+      last_week: sum(plus(wMon, -7), plus(wMon, -1)),
       current_month: m === today.getMonth() ? sum(new Date(y, m, 1), today) : null,
       current_month_last_year: sum(new Date(y - 1, m, 1), new Date(y - 1, m + 1, 0), 0.9),
       last_month: lm,
@@ -1411,10 +1417,12 @@ class GazparCard extends HTMLElement {
     let week = "";
     if (this._config.show_week) {
       const short = (d) => d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
-      const monday = new Date(yest.getTime() - ((yest.getDay() + 6) % 7) * GZ.DAY);
-      const wEvo = a.current_week !== null && a.last_week_same ? ((a.current_week - a.last_week_same) / a.last_week_same) * 100 : null;
-      week = this._tile("Semaine en cours", fmt(a.current_week, 0), u, wEvo, a.last_week_same !== null ? `Semaine dernière à date : ${fmt(a.last_week_same, 0)} ${u}` : "", wEvo !== null ? " à date" : "")
-        + this._tile("Semaine dernière", fmt(a.last_week, 0), u, null, `Du ${short(new Date(monday.getTime() - 7 * GZ.DAY))} au ${short(new Date(monday.getTime() - GZ.DAY))}`);
+      const mon = a.week_monday, from = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() - 7), to = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() - 1);
+      const wEvo = a.current_week_done !== null && a.last_week_same ? ((a.current_week_done - a.last_week_same) / a.last_week_same) * 100 : null;
+      const wNote = a.current_week_done === null ? "aujourd'hui, en cours"
+        : wEvo !== null ? `Jusqu'à hier : ${fmt(a.current_week_done, 0)} ${u}<br>Semaine dernière : ${fmt(a.last_week_same, 0)} ${u}` : "aujourd'hui compris";
+      week = this._tile("Semaine en cours", fmt(a.current_week, 0), u, wEvo, wNote, wEvo !== null ? " jusqu'à hier" : "")
+        + this._tile("Semaine dernière", fmt(a.last_week, 0), u, null, `Du ${short(from)} au ${short(to)}`);
     }
     if (week && this._config.tiles_horizontal) return `<section class="tiles six h3">${week}${curMonth}${lastMonth}${year}${avg}</section>`;
     return `<section class="tiles${week ? " six" : ""}">${week}${curMonth}${lastMonth}${year}${avg}</section>`;

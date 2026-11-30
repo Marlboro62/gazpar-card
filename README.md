@@ -56,7 +56,7 @@ Même présentation que la [Carte ZLinky](https://github.com/Marlboro62/ZLinky-C
 - **Jours précédents** : les flèches ‹ › (ou un clic sur une barre du graphique) affichent un autre jour ; « Aujourd'hui » revient au jour en cours.
 - **Détail du jour**, comme le tableau Énergie : gaz (énergie, volume, coût), abonnement, total.
 - **Compteur** : index en m³ et en kWh, débit (facultatif), coefficient de conversion, prix du kWh et du m³.
-- **Semaine, mois et année** jusqu'à hier, avec la projection du mois en cours et la comparaison avec l'an dernier (seulement si les statistiques couvrent presque toute la période).
+- **Semaine, mois et année** jusqu'à hier (la semaine en cours compte aussi aujourd'hui), avec la projection du mois en cours et la comparaison avec l'an dernier (seulement si les statistiques couvrent presque toute la période).
 - **Graphique** des 7, 14 ou 31 derniers jours.
 - **Sections rabattables** : Compteur, Semaine, mois et année, et Historique se replient d'un clic, avec un résumé sur la ligne du titre.
 
