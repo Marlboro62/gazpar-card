@@ -15,7 +15,7 @@
  * © 2026 Marlboro62.
  */
 (() => {
-const CARD_VERSION = "0.4.1";
+const CARD_VERSION = "0.5.0-beta.1";
 
 /* ------------------------------------------------------------- affichage */
 
@@ -745,6 +745,15 @@ const GZ_DEFAULTS = {
   unit: "auto",
   days: 14,
   live_minutes: 5,
+  // informations affichées, chacune avec son interrupteur
+  subtitle: "",
+  show_subtitle: true,
+  show_status: true,
+  show_index: true,
+  show_flow: true,
+  show_conversion: true,
+  show_price: true,
+  show_tax: true,
   show_cost: true,
   show_details: true,
   show_scale: true,
@@ -1212,12 +1221,12 @@ class GazparCard extends HTMLElement {
     const ago = mins === null ? "" : mins < 1 ? "à l'instant" : mins < 60 ? `il y a ${mins} min` : mins < 1440 ? `il y a ${Math.floor(mins / 60)} h` : `il y a ${Math.floor(mins / 1440)} j`;
     return `<header>
       <div class="brand">${FLAME_ICON}
-        <div><div class="title">${esc(c.title)}</div><div class="sub">${esc(st?.attributes?.friendly_name || c.entity)}</div></div>
+        <div><div class="title">${esc(c.title)}</div>${c.show_subtitle !== false ? `<div class="sub">${esc(c.subtitle || st?.attributes?.friendly_name || c.entity)}</div>` : ""}</div>
       </div>
-      <div class="pill" title="Dernier changement du compteur ${esc(ago)}">
+      ${c.show_status === false ? "" : `<div class="pill" title="Dernier changement du compteur ${esc(ago)}">
         <span class="gz-live"><span class="dot${on ? " on" : ""}"></span><span class="pill-l">${on ? "Gaz en cours" : "À l'arrêt"}</span></span>
         ${ago ? `<span class="pill-v">${esc(ago)}</span>` : ""}
-      </div>
+      </div>`}
     </header>`;
   }
 
@@ -1364,18 +1373,18 @@ class GazparCard extends HTMLElement {
       if (idx.m3 !== null) idx.m3 += off;
       if (idx.kwh !== null && factor) idx.kwh += off * factor.value;
     }
-    if (idx?.m3 !== null && idx?.m3 !== undefined) chips.push(chip("Index", `${fmt(idx.m3, 2)} m³`, "k-gas", c.entity));
-    if (idx?.kwh !== null && idx?.kwh !== undefined) chips.push(chip(this._stats.kind === "energy" ? "Index" : "Index (énergie)", `${fmt(idx.kwh, 0)} kWh`, this._stats.kind === "energy" ? "k-gas" : "", c.entity));
+    if (c.show_index !== false && idx?.m3 !== null && idx?.m3 !== undefined) chips.push(chip("Index", `${fmt(idx.m3, 2)} m³`, "k-gas", c.entity));
+    if (c.show_index !== false && idx?.kwh !== null && idx?.kwh !== undefined) chips.push(chip(this._stats.kind === "energy" ? "Index" : "Index (énergie)", `${fmt(idx.kwh, 0)} kWh`, this._stats.kind === "energy" ? "k-gas" : "", c.entity));
     const flow = this._state(c.flow_entity);
-    if (flow && GZ.num(flow.state) !== null) chips.push(chip("Débit", `${fmt(GZ.num(flow.state), 2)} ${esc(flow.attributes?.unit_of_measurement || "")}`, "", c.flow_entity));
-    if (factor) chips.push(chip("Conversion", `${fmt(factor.value, 2)} kWh/m³`, "", factor.src === "carte" ? "Coefficient saisi dans la carte" : `Coefficient lu dans ${factor.src}`));
-    if (price) chips.push(chip("Prix", `${fmt(price.value, 4)} €/${price.per === "kwh" ? "kWh" : "m³"}`, "", `Prix ${price.src}`));
+    if (c.show_flow !== false && flow && GZ.num(flow.state) !== null) chips.push(chip("Débit", `${fmt(GZ.num(flow.state), 2)} ${esc(flow.attributes?.unit_of_measurement || "")}`, "", c.flow_entity));
+    if (factor && c.show_conversion !== false) chips.push(chip("Conversion", `${fmt(factor.value, 2)} kWh/m³`, "", factor.src === "carte" ? "Coefficient saisi dans la carte" : `Coefficient lu dans ${factor.src}`));
+    if (price && c.show_price !== false) chips.push(chip("Prix", `${fmt(price.value, 4)} €/${price.per === "kwh" ? "kWh" : "m³"}`, "", `Prix ${price.src}`));
     const tax = this._taxInfo;
-    if (tax) chips.push(chip("Taxe conso.", `${fmt(tax.value, 4)} €/kWh`, "", `Taxe sur la consommation ${tax.src}`));
-    if (factor && price && price.per === "kwh") chips.push(chip("Prix du m³", `${fmt(price.value * factor.value, 3)} €`, "", "Prix du kWh × coefficient de conversion"));
+    if (tax && c.show_tax !== false) chips.push(chip("Taxe conso.", `${fmt(tax.value, 4)} €/kWh`, "", `Taxe sur la consommation ${tax.src}`));
+    if (c.show_price !== false && factor && price && price.per === "kwh") chips.push(chip("Prix du m³", `${fmt(price.value * factor.value, 3)} €`, "", "Prix du kWh × coefficient de conversion"));
     if (!chips.length) return "";
     const open = this._isOpen("live");
-    const summary = idx?.m3 !== null && idx?.m3 !== undefined ? `Index ${fmt(idx.m3, 2)} m³` : idx?.kwh !== null && idx?.kwh !== undefined ? `Index ${fmt(idx.kwh, 0)} kWh` : "";
+    const summary = c.show_index === false ? "" : idx?.m3 !== null && idx?.m3 !== undefined ? `Index ${fmt(idx.m3, 2)} m³` : idx?.kwh !== null && idx?.kwh !== undefined ? `Index ${fmt(idx.kwh, 0)} kWh` : "";
     return `<section class="zl-meter"><div class="zl-fold${open ? " open" : ""}">
       <button class="zl-fold-h" data-fold="live" aria-expanded="${open}">
         <span class="zl-fold-c" aria-hidden="true">›</span><span>Compteur</span>${open ? "" : `<em>${summary}</em>`}
@@ -1559,6 +1568,17 @@ const GZ_SCHEMA = [
   { name: "flow_entity", selector: { entity: { domain: "sensor" } } },
   { name: "live_minutes", selector: { number: { min: 1, max: 60, step: 1, mode: "box", unit_of_measurement: "min" } } },
   SCHEMA.find((s) => s.name === "days"),
+  // bloc dépliable de l'éditeur : un interrupteur par information
+  { type: "expandable", name: "", flatten: true, title: "Informations affichées (afficher / cacher)", schema: [
+    { name: "show_subtitle", selector: { boolean: {} } },
+    { name: "subtitle", selector: { text: {} } },
+    { name: "show_status", selector: { boolean: {} } },
+    { name: "show_index", selector: { boolean: {} } },
+    { name: "show_flow", selector: { boolean: {} } },
+    { name: "show_conversion", selector: { boolean: {} } },
+    { name: "show_price", selector: { boolean: {} } },
+    { name: "show_tax", selector: { boolean: {} } },
+  ] },
   { name: "show_details", selector: { boolean: {} } },
   { name: "show_scale", selector: { boolean: {} } },
   { name: "show_live", selector: { boolean: {} } },
@@ -1592,6 +1612,14 @@ const GZ_LABELS = {
   consumption_tax_entity: "…ou entité de la taxe (input_number en €/kWh)",
   flow_entity: "Débit de gaz (facultatif)",
   live_minutes: "« Gaz en cours » si le compteur a bougé depuis moins de … minutes",
+  show_subtitle: "Sous-titre sous le titre de la carte",
+  subtitle: "Texte du sous-titre (vide : nom du compteur)",
+  show_status: "État « Gaz en cours · il y a … min » à droite",
+  show_index: "Index (m³ et kWh)",
+  show_flow: "Débit",
+  show_conversion: "Coefficient de conversion",
+  show_price: "Prix du kWh et du m³",
+  show_tax: "Taxe sur la consommation (la pastille seulement : elle reste comptée dans le coût)",
   show_details: "Afficher le détail du jour (gaz, abonnement, total)",
   show_scale: "Afficher l'échelle des graphiques (valeurs à gauche et lignes horizontales)",
   show_live: "Afficher la section « Compteur » (index, débit, coefficient, prix)",

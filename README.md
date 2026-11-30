@@ -113,6 +113,9 @@ consumption_tax: 0.0197                          # taxe sur la consommation en �
 | `flow_entity` | Débit de gaz (facultatif) | — |
 | `live_minutes` | « Gaz en cours » si le compteur a bougé depuis moins de … minutes | `5` |
 | `days` | Jours affichés dans le graphique : 7, 14 ou 31 | `14` |
+| `show_subtitle`, `subtitle` | Sous-titre sous le titre, et son texte | `true`, nom du compteur |
+| `show_status` | État « Gaz en cours · il y a … min » à droite | `true` |
+| `show_index`, `show_flow`, `show_conversion`, `show_price`, `show_tax` | Un interrupteur par information de la section « Compteur » (dans l'éditeur : « Informations affichées ») ; l'affichage seulement, les calculs ne changent pas | `true` |
 | `show_cost`, `show_details`, `show_scale` | Coûts, détail du jour, échelle des graphiques | `true` |
 | `show_live`, `show_totals`, `show_chart` | Afficher les sections « Compteur », « Semaine, mois et année », « Historique » | `true` |
 | `live_open`, `totals_open`, `chart_open` | Sections ouvertes au départ (un clic sur leur titre les rabat, choix retenu par le navigateur) | `true` |
