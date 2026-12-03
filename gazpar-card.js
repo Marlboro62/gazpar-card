@@ -15,7 +15,7 @@
  * © 2026 Marlboro62.
  */
 (() => {
-const CARD_VERSION = "0.5.0";
+const CARD_VERSION = "0.6.0";
 
 /* ------------------------------------------------------------- affichage */
 
@@ -727,6 +727,44 @@ const GZ = {
   },
 };
 
+/** Température extérieure du jour (statistiques de Home Assistant : moyenne, minimum, maximum) en courbe
+ *  par-dessus l'historique, sur sa propre échelle (bande haute du graphique). Jours sans statistiques : trou. */
+const tempCurve = (rows, chrono, slot, H) => {
+  const keyOf = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+  const byDay = new Map((rows || []).map((r) => {
+    let t = typeof r.start === "number" ? r.start : Date.parse(r.start);
+    if (t < 1e12) t *= 1000;
+    return [keyOf(new Date(t)), r];
+  }));
+  const num = (v) => (v === null || v === undefined || v === "" ? null : Number.isFinite(Number(v)) ? Number(v) : null);
+  const at = chrono.map((d) => {
+    const r = d.date ? byDay.get(keyOf(d.date)) : null;
+    const m = num(r?.mean);
+    return m === null ? null : { mean: m, min: num(r.min), max: num(r.max) };
+  });
+  const ok = at.filter(Boolean);
+  if (!ok.length) return { empty: true, at, path: "", legend: '<span class="tmp-l">Température : pas de statistiques</span>' };
+  let lo = Math.min(...ok.map((p) => p.mean)), hi = Math.max(...ok.map((p) => p.mean));
+  if (hi - lo < 4) { const c = (hi + lo) / 2; lo = c - 2; hi = c + 2; }
+  const y = (v) => H * 0.08 + (1 - (v - lo) / (hi - lo)) * H * 0.55;
+  let d = "", pen = false;
+  at.forEach((p, k) => {
+    if (!p) { pen = false; return; }
+    d += `${pen ? "L" : "M"}${((k + 0.5) * slot).toFixed(2)} ${y(p.mean).toFixed(2)}`;
+    pen = true;
+  });
+  const f = (v) => Number(v).toLocaleString("fr-FR", { maximumFractionDigits: 0 });
+  const mn = Math.min(...ok.map((p) => p.mean)), mx = Math.max(...ok.map((p) => p.mean));
+  return {
+    at,
+    path: `<path class="tcurve" vector-effect="non-scaling-stroke" d="${d}"/>`,
+    legend: `<i class="k-tmp"></i>Temp. moy. ${f(mn)} à ${f(mx)} °C`,
+  };
+};
+/** Texte d'une température du jour : moyenne, minimum et maximum. */
+const tempText = (t) => (t ? `${t.mean.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} °C${t.min !== null && t.max !== null
+  ? ` (${t.min.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} à ${t.max.toLocaleString("fr-FR", { maximumFractionDigits: 1 })})` : ""}` : "");
+
 const GZ_DEFAULTS = {
   title: "Gaz",
   entity: "",
@@ -760,6 +798,7 @@ const GZ_DEFAULTS = {
   show_live: true,
   show_totals: true,
   show_chart: true,
+  temperature_entity: "",
   chart_totals: true,
   live_open: true,
   totals_open: true,
@@ -771,6 +810,9 @@ const GZ_DEFAULTS = {
 };
 
 const GZ_STYLE = `<style>
+.chart .tcurve { fill: none; stroke: var(--med-text); stroke-width: 2; stroke-dasharray: 5 3; stroke-linecap: round; stroke-linejoin: round; opacity: .75; pointer-events: none; }
+.legend i.k-tmp { width: 14px; height: 0; border-radius: 0; border-top: 2px dashed var(--med-text); background: none; opacity: .75; vertical-align: middle; }
+.legend .tmp-l { margin-left: 8px; color: var(--med-muted); }
 .plot.tp { container-type: inline-size; margin-top: 14px; }
 .plot .tot { position: absolute; transform: translate(-50%, -100%); margin-top: -2px; display: none; pointer-events: none;
   font-size: calc(.6rem * var(--fs, 1)); line-height: 1; color: var(--med-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -846,7 +888,7 @@ class GazparCard extends HTMLElement {
     this._config = { ...c, days: Number(c.days || GZ_DEFAULTS.days) };
     this._sig = null;
     // un réglage d'affichage ne relit pas les statistiques : seulement un changement du compteur ou de l'unité
-    const dataKey = JSON.stringify([c.entity, c.meter, c.pulse_volume, !!(c.show_cost && c.energy_prices !== false)]);
+    const dataKey = JSON.stringify([c.entity, c.meter, c.pulse_volume, c.temperature_entity, !!(c.show_cost && c.energy_prices !== false)]);
     if (dataKey !== this._lastDataKey) {
       this._lastDataKey = dataKey;
       this._selected = 0;
@@ -963,6 +1005,9 @@ class GazparCard extends HTMLElement {
       const sk = `${id}|${this._meterKey()}`;
       const daily = await zlShared(`gaz-jours|${sk}`, ttl, () => gzDaily(call, id, units, yearStart));
       const hourly = await zlShared(`gaz-heures|${sk}`, ttl, () => call(yesterday, "hour", ["change", "state"], [id], units));
+      // température extérieure par jour (moyenne, minimum, maximum), pour la courbe de l'historique
+      const te = this._config.temperature_entity;
+      const temps = te ? await zlShared(`temp|${te}`, ttl, () => call(new Date(GZ.dayOf(now).getTime() - 32 * GZ.DAY), "day", ["mean", "min", "max"], [te])).catch(() => null) : null;
       let prefs = null;
       if (this._config.show_cost && this._config.energy_prices !== false) {
         prefs = await zlShared("prix", ttl, () => this._hass.callWS({ type: "energy/get_prefs" })).catch(() => null);
@@ -974,6 +1019,7 @@ class GazparCard extends HTMLElement {
         rawKind: this._meterKey(),
         daily: (daily || []).map((r) => ({ start: r.start, change: Number.isFinite(r.change) ? r.change * k : null })),
         hourly: ((hourly || {})[id] || []).map(scale),
+        temps: te ? temps?.[te] || [] : null,
         prefs,
         at: now,
       };
@@ -1450,12 +1496,15 @@ class GazparCard extends HTMLElement {
     const scale = chartScale(Math.max(0, ...chrono.map((d) => d[u] || 0)), this._config.show_scale !== false, u === "kwh" ? 1 : 0.1);
     const max = scale.top;
     const H = 100, slot = 100 / n, w = slot * 0.62;
+    const tc = this._config.temperature_entity && this._stats?.temps ? tempCurve(this._stats.temps, chrono, slot, H) : null;
     const bars = chrono.map((d, k) => {
       const x = k * slot + (slot - w) / 2;
       const sel = d.i === this._selected ? `<rect class="sel" x="${k * slot}" y="0" width="${slot}" height="${H}"/>` : "";
       const h = d[u] ? (d[u] / max) * H : 0;
-      const body = h ? `<rect class="gasb" x="${x}" y="${H - h}" width="${w}" height="${h}"><title>${fmt(d[u], 2)} ${unitL}${d.today ? " (en cours)" : ""}</title></rect>` : "";
-      return `${sel}${body}<rect class="hit" data-i="${d.i}" x="${k * slot}" y="0" width="${slot}" height="${H}"/>`;
+      // bulle sur toute la colonne (la zone cliquable est au-dessus de la barre) : consommation et température
+      const tip = `<title>${d[u] ? `${fmt(d[u], 2)} ${unitL}` : "—"}${d.today ? " (en cours)" : ""}${tc?.at[k] ? ` · ${tempText(tc.at[k])}` : ""}</title>`;
+      const body = h ? `<rect class="gasb" x="${x}" y="${H - h}" width="${w}" height="${h}"/>` : "";
+      return `${sel}${body}<rect class="hit" data-i="${d.i}" x="${k * slot}" y="0" width="${slot}" height="${H}">${tip}</rect>`;
     }).join("");
     const labels = chrono.map((d) => {
       const name = d.date.toLocaleDateString("fr-FR", { weekday: n > 14 ? "narrow" : "short" }).replace(".", "");
@@ -1466,8 +1515,8 @@ class GazparCard extends HTMLElement {
         ? `<span class="tot" style="left:${(k + 0.5) * slot}%;top:${100 - ((d[u] || 0) / max) * 100}%">${fmt(d[u], d[u] < 10 ? 1 : 0)}</span>` : "")).join("");
     return `<section class="chart${scale.gutter ? " scaled" : ""}">
       <div class="chart-h"><span>${n} derniers jours${scale.gutter ? ` · ${unitL}` : ""}</span>
-        <span class="legend"><i class="k-gas"></i>Gaz</span></div>
-      <div class="plot${totals ? " tp" : ""}">${scale.gutter}<svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" role="img" aria-label="Consommation de gaz des ${n} derniers jours">${scale.grid}${bars}</svg>${totals}</div>
+        <span class="legend"><i class="k-gas"></i>Gaz${tc ? tc.legend : ""}</span></div>
+      <div class="plot${totals ? " tp" : ""}">${scale.gutter}<svg viewBox="0 0 100 ${H}" preserveAspectRatio="none" role="img" aria-label="Consommation de gaz des ${n} derniers jours">${scale.grid}${bars}${tc ? tc.path : ""}</svg>${totals}</div>
       <div class="days" style="grid-template-columns:repeat(${n},1fr)">${labels}</div>
     </section>`;
   }
@@ -1590,6 +1639,7 @@ const GZ_FIELDS = [
   { name: "show_totals", selector: { boolean: {} } },
   { name: "totals_open", selector: { boolean: {} } },
   { name: "show_chart", selector: { boolean: {} } },
+  { name: "temperature_entity", selector: { entity: { domain: "sensor", device_class: "temperature" } } },
   { name: "chart_totals", selector: { boolean: {} } },
   { name: "chart_open", selector: { boolean: {} } },
   { name: "show_week", selector: { boolean: {} } },
@@ -1607,7 +1657,7 @@ const GZ_SCHEMA = [
   ["Coûts et prix", ["show_cost", "price", "price_entity", "energy_prices", "subscription_price", "consumption_tax", "consumption_tax_entity"]],
   ["Compteur", ["show_live", "live_open", "show_index", "show_flow", "show_conversion", "show_price", "show_tax"]],
   ["Semaine, mois et année", ["show_totals", "totals_open", "show_week", "tiles_horizontal"]],
-  ["Historique", ["show_chart", "chart_open", "days", "chart_totals"]],
+  ["Historique", ["show_chart", "chart_open", "days", "chart_totals", "temperature_entity"]],
 ].map(([title, names, expanded]) => ({
   type: "expandable", name: "", flatten: true, title, expanded: !!expanded,
   schema: names.map((n) => GZ_FIELDS.find((f) => f.name === n)).filter(Boolean),
@@ -1648,6 +1698,7 @@ const GZ_LABELS = {
   totals_open: "Section « Semaine, mois et année » ouverte au départ",
   show_chart: "Afficher la section « Historique » (graphique des derniers jours)",
   chart_open: "Section « Historique » ouverte au départ",
+  temperature_entity: "Température extérieure (facultatif) : courbe de la moyenne du jour sur l'historique, minimum et maximum au survol ; capteur avec statistiques (state_class: measurement)",
   chart_totals: "Afficher le total au-dessus des barres quand elles sont assez larges (7 jours sur un téléphone)",
   show_week: "Afficher la semaine en cours et la semaine dernière",
   tiles_horizontal: "Cases en 3 colonnes (avec la semaine)",

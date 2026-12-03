@@ -118,6 +118,7 @@ consumption_tax: 0.0197                          # taxe sur la consommation en �
 | `show_index`, `show_flow`, `show_conversion`, `show_price`, `show_tax` | Un interrupteur par information de la section « Compteur » ; l'affichage seulement, les calculs ne changent pas | `true` |
 | `show_cost`, `show_details`, `show_scale` | Coûts, détail du jour, échelle des graphiques | `true` |
 | `chart_totals` | Total au-dessus des barres de l'historique, seulement quand elles sont assez larges (7 jours sur un téléphone) | `true` |
+| `temperature_entity` | Température extérieure (capteur avec statistiques, `state_class: measurement`) : courbe en pointillés de la moyenne du jour sur l'historique, sur sa propre échelle ; minimum et maximum au survol d'une barre | — |
 | `show_live`, `show_totals`, `show_chart` | Afficher les sections « Compteur », « Semaine, mois et année », « Historique » | `true` |
 | `live_open`, `totals_open`, `chart_open` | Sections ouvertes au départ (un clic sur leur titre les rabat, choix retenu par le navigateur) | `true` |
 | `show_week`, `tiles_horizontal` | Cases de la semaine en cours et de la semaine dernière ; disposition en 3 colonnes | `false` |
