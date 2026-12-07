@@ -126,6 +126,8 @@ consumption_tax: 0.0197                          # taxe sur la consommation en �
 | `theme` | `v2` (bleu nuit), `auto` (clair si Home Assistant est en clair), `ha` (thème de Home Assistant) | `v2` |
 | `font_size` | Taille du texte en % | `100` |
 
+La durée de l'historique se choisit aussi **sur la carte**, avec les boutons « 7 j · 14 j · 31 j » de la section « Historique » : le choix est retenu par le navigateur, et changer `days` dans l'éditeur reprend la main.
+
 ## Exemple : LiXee ZiPulses
 
 Le [ZiPulses](https://github.com/fairecasoimeme/ZiPulses) compte les **impulsions** du Gazpar : une impulsion = **10 litres** = 0,01 m³. Le plus fiable est un compteur en **m³**, la carte faisant elle-même la conversion en kWh.
