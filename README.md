@@ -198,4 +198,4 @@ template:
 
 ## Licence
 
-MIT, © 2026 Marlboro62.
+AGPL-3.0, © 2026 Marlboro62 (versions publiées avant le 12/12/2026 : MIT).
