@@ -117,6 +117,7 @@ consumption_tax: 0.0197                          # taxe sur la consommation en �
 | `show_status` | État « Gaz en cours · il y a … min » à droite | `true` |
 | `show_index`, `show_flow`, `show_conversion`, `show_price`, `show_tax` | Un interrupteur par information de la section « Compteur » ; l'affichage seulement, les calculs ne changent pas | `true` |
 | `show_cost`, `show_details`, `show_scale` | Coûts, détail du jour, échelle des graphiques | `true` |
+| `show_period_picker` | Calendrier à côté de la date : choisir un jour ou une période (cette semaine, ce mois-ci, mois dernier, cette année, 7 / 30 / 365 derniers jours, du … au …), avec total, coût, comparaison à la période précédente et graphique jour par jour (ou mois par mois au-delà de 62 jours) | `true` |
 | `chart_totals` | Total au-dessus des barres de l'historique, seulement quand elles sont assez larges (7 jours sur un téléphone) | `true` |
 | `temperature_entity` | Température extérieure (capteur avec statistiques, `state_class: measurement`) : courbe en pointillés de la moyenne du jour sur l'historique, sur sa propre échelle ; minimum et maximum au survol d'une barre | — |
 | `show_live`, `show_totals`, `show_chart` | Afficher les sections « Compteur », « Semaine, mois et année », « Historique » | `true` |
