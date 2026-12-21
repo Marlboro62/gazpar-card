@@ -11,11 +11,12 @@
  * conversion_factor: 11.2            (kWh par m³, ou conversion_entity: input_number.… / sensor.gazpar)
  * price: 0.105                       (€ par kWh, ou price_entity: input_number.…)
  * consumption_tax: 0.0197            (taxe sur la consommation en € par kWh, ou consumption_tax_entity)
+ * currency: CHF                     (symbole de la monnaie, € par défaut)
  *
  * © 2026 Marlboro62.
  */
 (() => {
-const CARD_VERSION = "0.7.0";
+const CARD_VERSION = "0.8.0";
 
 /* ------------------------------------------------------------- affichage */
 
@@ -24,10 +25,8 @@ const fmt = (n, digits = 1) =>
     ? "—"
     : Number(n).toLocaleString("fr-FR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
-const euro = (n) =>
-  n === null || n === undefined
-    ? "—"
-    : Number(n).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
+/** Symbole de la monnaie choisi dans la carte (texte libre, 5 caractères au plus) ; € par défaut. */
+const currencyOf = (c) => Array.from(String(c?.currency ?? "").trim()).slice(0, 5).join("").trim() || "€";
 
 /** Échelle d'un graphique en barres : pas « rond » (1, 2, 2,5 ou 5 × 10ⁿ) donnant 3 ou 4 graduations,
  *  haut de l'échelle arrondi au pas. Sans échelle (show_scale: false), le haut reste juste au-dessus
@@ -388,7 +387,7 @@ const WHEEL_STYLE = `<style>
 .med-small .med-color-r button { padding: 6px 8px; }
 </style>`;
 
-function makeEditor(schema, labels, defaults, colors = []) {
+function makeEditor(schema, labels, defaults, colors = [], schemaFor = () => schema) {
   const hasDays = schema.some(function has(s) { return s.name === "days" || (s.schema || []).some(has); });
   return class extends HTMLElement {
     setConfig(config) {
@@ -421,7 +420,7 @@ function makeEditor(schema, labels, defaults, colors = []) {
         this.appendChild(this._form);
       }
       this._form.hass = this._hass;
-      this._form.schema = schema;
+      this._form.schema = schemaFor(this._config);
       this._form.data = hasDays
         ? { ...defaults, ...this._config, days: String(this._config.days || defaults.days) }
         : { ...defaults, ...this._config };
@@ -803,6 +802,7 @@ const GZ_DEFAULTS = {
   conversion_entity: "",
   price: null,
   price_entity: "",
+  currency: "€",
   energy_prices: true,
   subscription_price: null,
   consumption_tax: null,
@@ -1130,7 +1130,17 @@ class GazparCard extends HTMLElement {
     return null;
   }
 
-  /** Prix : €/kWh saisi ou lu dans une entité (€/m³ si l'unité de l'entité le dit), sinon prix du tableau Énergie
+  /** Symbole de la monnaie, échappé pour le HTML. */
+  get _cur() {
+    return esc(currencyOf(this._config));
+  }
+
+  /** Montant avec deux décimales et le symbole de la monnaie. */
+  _money(n) {
+    return n === null || n === undefined ? "—" : `${fmt(n, 2)}\u00a0${this._cur}`;
+  }
+
+  /** Prix : au kWh, saisi ou lu dans une entité (au m³ si l'unité de l'entité le dit), sinon prix du tableau Énergie
    *  (dans l'unité du compteur choisi dans le tableau Énergie). */
   _price() {
     const c = this._config;
@@ -1384,11 +1394,11 @@ class GazparCard extends HTMLElement {
         <div class="hero-v">${this._val(day)}<span>${unitL}</span></div>
         ${alt ? `<div class="gz-alt">${alt}</div>` : ""}
         ${evo !== null ? `<div class="evo ${evo > 0 ? "up" : "down"}">${evo > 0 ? "+" : ""}${fmt(evo, 1)} % ${live ? "par rapport à hier à la même heure" : "par rapport à la veille"}</div>` : ""}
-        ${prev && prev[u] !== null ? `<div class="hero-p">${live ? "Hier" : "Veille"} : ${fmt(prev[u], 2)} ${unitL}${prev.cost !== null && prev.cost !== undefined ? ` · ${euro(prev.cost)}` : ""}</div>` : ""}
+        ${prev && prev[u] !== null ? `<div class="hero-p">${live ? "Hier" : "Veille"} : ${fmt(prev[u], 2)} ${unitL}${prev.cost !== null && prev.cost !== undefined ? ` · ${this._money(prev.cost)}` : ""}</div>` : ""}
       </div>
       <div class="hero-r">
         ${!this._config.show_cost ? "" : day.cost !== null && day.cost !== undefined
-          ? `<div class="cost">${euro(day.cost)}</div><div class="cost-l">${live ? "coût depuis minuit" : "coût de la journée"}${[day.tax ? `taxe ${euro(day.tax)}` : "", day.sub ? `abonnement ${euro(day.sub)}` : ""].filter(Boolean).map((x, k) => (k ? ` et ${x}` : `, dont ${x}`)).join("")}</div>`
+          ? `<div class="cost">${this._money(day.cost)}</div><div class="cost-l">${live ? "coût depuis minuit" : "coût de la journée"}${[day.tax ? `taxe ${this._money(day.tax)}` : "", day.sub ? `abonnement ${this._money(day.sub)}` : ""].filter(Boolean).map((x, k) => (k ? ` et ${x}` : `, dont ${x}`)).join("")}</div>`
           : `<div class="cost none">—</div><div class="cost-l">${this._priceInfo ? "coefficient de conversion manquant" : "prix du gaz introuvable (carte, entité ou tableau Énergie)"}</div>`}
         ${live && this._hourNow && this._hourNow[u] ? `<div class="hero-p">Depuis la dernière heure : ${fmt(this._hourNow[u], 2)} ${unitL}</div>` : ""}
       </div>
@@ -1543,11 +1553,11 @@ class GazparCard extends HTMLElement {
         ${alt ? `<div class="gz-alt">${alt}</div>` : ""}
         ${evo !== null ? `<div class="evo ${evo > 0 ? "up" : "down"}">${evo > 0 ? "+" : ""}${fmt(evo, 1)} % par rapport à la période précédente${live ? " (même durée)" : ""}</div>` : ""}
         ${n ? `<div class="hero-p">${n} jour${n > 1 ? "s" : ""} · moyenne ${fmt((p[u] || 0) / n, 2)} ${unitL} par jour</div>` : `<div class="hero-p">Aucune donnée sur cette période</div>`}
-        ${prev.days.length && prev[u] !== null ? `<div class="hero-p">Période précédente : ${fmt(prev[u], 2)} ${unitL}${prev.cost !== null ? ` · ${euro(prev.cost)}` : ""}</div>` : ""}
+        ${prev.days.length && prev[u] !== null ? `<div class="hero-p">Période précédente : ${fmt(prev[u], 2)} ${unitL}${prev.cost !== null ? ` · ${this._money(prev.cost)}` : ""}</div>` : ""}
       </div>
       <div class="hero-r">
         ${!this._config.show_cost ? "" : p.cost !== null
-          ? `<div class="cost">${euro(p.cost)}</div><div class="cost-l">coût de la période${[p.tax ? `taxe ${euro(p.tax)}` : "", p.sub ? `abonnement ${euro(p.sub)}` : ""].filter(Boolean).map((x, k) => (k ? ` et ${x}` : `, dont ${x}`)).join("")}</div>`
+          ? `<div class="cost">${this._money(p.cost)}</div><div class="cost-l">coût de la période${[p.tax ? `taxe ${this._money(p.tax)}` : "", p.sub ? `abonnement ${this._money(p.sub)}` : ""].filter(Boolean).map((x, k) => (k ? ` et ${x}` : `, dont ${x}`)).join("")}</div>`
           : `<div class="cost none">—</div><div class="cost-l">${n ? "coût inconnu pour certains jours" : "aucun jour relevé"}</div>`}
       </div>
     </section>`;
@@ -1579,15 +1589,15 @@ class GazparCard extends HTMLElement {
   _details(day) {
     if (!day) return "";
     const rows = [`<tr><td><i class="zl-sw k-gas"></i>Gaz${day.m3 !== null && this._u === "kwh" ? ` · ${fmt(day.m3, 2)} m³` : day.kwh !== null && this._u === "m3" ? ` · ${fmt(day.kwh, 2)} kWh` : ""}</td>
-      <td>${this._val(day)} ${this._u === "kwh" ? "kWh" : "m³"}</td><td>${day.energyCost !== null ? euro(day.energyCost) : "—"}</td></tr>`];
-    if (day.tax) rows.push(`<tr><td><i class="zl-sw zl-sub"></i>Taxe sur la consommation · ${fmt(this._taxInfo.value, 4)} €/kWh</td><td>—</td><td>${euro(day.tax)}</td></tr>`);
-    if (day.sub) rows.push(`<tr><td><i class="zl-sw zl-sub"></i>Abonnement${day.today ? " (au prorata de l'heure)" : ""}</td><td>—</td><td>${euro(day.sub)}</td></tr>`);
+      <td>${this._val(day)} ${this._u === "kwh" ? "kWh" : "m³"}</td><td>${day.energyCost !== null ? this._money(day.energyCost) : "—"}</td></tr>`];
+    if (day.tax) rows.push(`<tr><td><i class="zl-sw zl-sub"></i>Taxe sur la consommation · ${fmt(this._taxInfo.value, 4)} ${this._cur}/kWh</td><td>—</td><td>${this._money(day.tax)}</td></tr>`);
+    if (day.sub) rows.push(`<tr><td><i class="zl-sw zl-sub"></i>Abonnement${day.today ? " (au prorata de l'heure)" : ""}</td><td>—</td><td>${this._money(day.sub)}</td></tr>`);
     if (!this._config.show_cost && !day.sub) return "";
     return `<section class="zl-det">
       <table>
         <thead><tr><th>Source</th><th>${this._u === "kwh" ? "Énergie" : "Volume"}</th><th>Coût</th></tr></thead>
         <tbody>${rows.join("")}</tbody>
-        <tfoot><tr><td>Total</td><td>${this._val(day)} ${this._u === "kwh" ? "kWh" : "m³"}</td><td>${day.cost !== null && day.cost !== undefined ? euro(day.cost) : "—"}</td></tr></tfoot>
+        <tfoot><tr><td>Total</td><td>${this._val(day)} ${this._u === "kwh" ? "kWh" : "m³"}</td><td>${day.cost !== null && day.cost !== undefined ? this._money(day.cost) : "—"}</td></tr></tfoot>
       </table>
     </section>`;
   }
@@ -1678,10 +1688,10 @@ class GazparCard extends HTMLElement {
     const flow = this._state(c.flow_entity);
     if (c.show_flow !== false && flow && GZ.num(flow.state) !== null) chips.push(chip("Débit", `${fmt(GZ.num(flow.state), 2)} ${esc(flow.attributes?.unit_of_measurement || "")}`, "", c.flow_entity));
     if (factor && c.show_conversion !== false) chips.push(chip("Conversion", `${fmt(factor.value, 2)} kWh/m³`, "", factor.src === "carte" ? "Coefficient saisi dans la carte" : `Coefficient lu dans ${factor.src}`));
-    if (price && c.show_price !== false) chips.push(chip("Prix", `${fmt(price.value, 4)} €/${price.per === "kwh" ? "kWh" : "m³"}`, "", `Prix ${price.src}`));
-    if (c.show_price !== false && factor && price && price.per === "kwh") chips.push(chip("Prix du m³", `${fmt(price.value * factor.value, 3)} €`, "", "Prix du kWh × coefficient de conversion"));
+    if (price && c.show_price !== false) chips.push(chip("Prix", `${fmt(price.value, 4)} ${this._cur}/${price.per === "kwh" ? "kWh" : "m³"}`, "", `Prix ${price.src}`));
+    if (c.show_price !== false && factor && price && price.per === "kwh") chips.push(chip("Prix du m³", `${fmt(price.value * factor.value, 3)} ${this._cur}`, "", "Prix du kWh × coefficient de conversion"));
     const tax = this._taxInfo;
-    if (tax && c.show_tax !== false) chips.push(chip("Taxe conso.", `${fmt(tax.value, 4)} €/kWh`, "", `Taxe sur la consommation ${tax.src}`));
+    if (tax && c.show_tax !== false) chips.push(chip("Taxe conso.", `${fmt(tax.value, 4)} ${this._cur}/kWh`, "", `Taxe sur la consommation ${tax.src}`));
     if (!chips.length) return "";
     const open = this._isOpen("live");
     const summary = c.show_index === false ? "" : idx?.m3 !== null && idx?.m3 !== undefined ? `Index ${fmt(idx.m3, 2)} m³` : idx?.kwh !== null && idx?.kwh !== undefined ? `Index ${fmt(idx.kwh, 0)} kWh` : "";
@@ -1851,8 +1861,8 @@ class GazparCard extends HTMLElement {
     if (factor) bits.push(`énergie = volume × ${fmt(factor.value, 2)} kWh/m³`);
     if (this._config.show_cost) {
       const taxed = this._taxInfo && (factor || this._stats.kind === "energy");
-      const abo = (taxed ? `taxe sur la consommation comprise (${fmt(this._taxInfo.value, 4)} €/kWh), ` : "")
-        + (this._subscription ? `abonnement compris (${euro(this._subscription)}/mois)` : "hors abonnement");
+      const abo = (taxed ? `taxe sur la consommation comprise (${fmt(this._taxInfo.value, 4)} ${this._cur}/kWh), ` : "")
+        + (this._subscription ? `abonnement compris (${this._money(this._subscription)}/mois)` : "hors abonnement");
       bits.push(price ? `coûts estimés ${abo}, au prix ${price.src}` : "prix du gaz introuvable, coûts masqués");
     }
     return `<footer>${bits.join(", ")}.</footer>`;
@@ -1890,6 +1900,7 @@ const GZ_FIELDS = [
   { name: "pulse_volume", selector: { number: { min: 0.0001, max: 1, step: 0.0001, mode: "box", unit_of_measurement: "m³" } } },
   { name: "index_offset", selector: { number: { min: 0, max: 999999, step: 0.01, mode: "box", unit_of_measurement: "m³" } } },
   { name: "show_cost", selector: { boolean: {} } },
+  { name: "currency", selector: { text: {} } },
   { name: "price", selector: { number: { min: 0, max: 2, step: 0.0001, mode: "box", unit_of_measurement: "€/kWh" } } },
   { name: "price_entity", selector: { entity: { domain: ["input_number", "sensor", "number"] } } },
   { name: "energy_prices", selector: { boolean: {} } },
@@ -1930,7 +1941,7 @@ const GZ_SCHEMA = [
   ["Apparence", ["theme", "font_size"]],
   ["En-tête : titre, sous-titre et état", ["title", "show_subtitle", "subtitle", "show_status", "live_minutes"]],
   ["Jour affiché et heure par heure", ["show_period_picker", "show_scale", "show_details"]],
-  ["Coûts et prix", ["show_cost", "price", "price_entity", "energy_prices", "subscription_price", "consumption_tax", "consumption_tax_entity"]],
+  ["Coûts et prix", ["show_cost", "currency", "price", "price_entity", "energy_prices", "subscription_price", "consumption_tax", "consumption_tax_entity"]],
   ["Compteur", ["show_live", "live_open", "show_index", "show_flow", "show_conversion", "show_price", "show_tax"]],
   ["Semaine, mois et année", ["show_totals", "totals_open", "show_week", "tiles_horizontal"]],
   ["Historique", ["show_chart", "chart_open", "days", "chart_totals", "temperature_entity"]],
@@ -1938,6 +1949,18 @@ const GZ_SCHEMA = [
   type: "expandable", name: "", flatten: true, title, expanded: !!expanded,
   schema: names.map((n) => GZ_FIELDS.find((f) => f.name === n)).filter(Boolean),
 }));
+
+/** Même formulaire dans une autre monnaie : symbole dans les champs de prix, sans le plafond pensé pour l'euro. */
+const gzSchemaFor = (config) => {
+  const cur = currencyOf(config);
+  if (cur === "€") return GZ_SCHEMA;
+  return GZ_SCHEMA.map((block) => ({ ...block, schema: block.schema.map((f) => {
+    const n = f.selector?.number;
+    return n?.unit_of_measurement?.startsWith("€/")
+      ? { ...f, selector: { number: { ...n, max: 1000000, unit_of_measurement: n.unit_of_measurement.replace("€", () => cur) } } }
+      : f;
+  }) }));
+};
 
 const GZ_LABELS = {
   ...LABELS,
@@ -1950,12 +1973,13 @@ const GZ_LABELS = {
   pulse_volume: "Volume d'une impulsion, pour un compteur en impulsions (Gazpar : 0,01 m³)",
   index_offset: "Index de départ, en m³, ajouté à l'index affiché (le ZiPulses compte depuis 0 à son appairage)",
   show_cost: "Afficher les coûts estimés",
+  currency: "Symbole de la monnaie (€ par défaut ; 5 caractères au plus : CHF, $, £… ; le symbole seulement, les montants ne sont pas convertis)",
   price: "Prix du kWh de gaz, TTC (facultatif : passe avant l'entité et le tableau Énergie)",
-  price_entity: "…ou entité du prix (input_number en €/kWh, ou €/m³ si son unité le dit)",
+  price_entity: "…ou entité du prix (input_number au kWh, ou au m³ si son unité le dit, par exemple €/m³)",
   energy_prices: "Sinon, prendre le prix du gaz réglé dans le tableau Énergie",
   subscription_price: "Abonnement mensuel TTC (facultatif : ajouté au coût, au prorata ; les taxes fixes par mois, comme la CTA, peuvent s'y ajouter)",
-  consumption_tax: "Taxe sur la consommation en €/kWh (accise sur le gaz naturel, sur la facture ; facultatif, ajoutée au coût)",
-  consumption_tax_entity: "…ou entité de la taxe (input_number en €/kWh)",
+  consumption_tax: "Taxe sur la consommation, au kWh (accise sur le gaz naturel, sur la facture ; facultatif, ajoutée au coût)",
+  consumption_tax_entity: "…ou entité de la taxe (input_number au kWh)",
   flow_entity: "Débit de gaz (facultatif)",
   live_minutes: "« Gaz en cours » si le compteur a bougé depuis moins de … minutes",
   show_subtitle: "Sous-titre sous le titre de la carte",
@@ -1983,7 +2007,7 @@ const GZ_LABELS = {
 
 const GZ_COLORS = [{ key: "gas_color", label: "Couleur des barres", def: "#ff8f3d" }];
 
-const GazparCardEditor = makeEditor(GZ_SCHEMA, GZ_LABELS, GZ_DEFAULTS, GZ_COLORS);
+const GazparCardEditor = makeEditor(GZ_SCHEMA, GZ_LABELS, GZ_DEFAULTS, GZ_COLORS, gzSchemaFor);
 
 /* ---------------------------------------------------------- enregistrement */
 
