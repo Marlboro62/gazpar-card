@@ -104,6 +104,7 @@ consumption_tax: 0.0197                          # taxe sur la consommation en �
 | `unit` | Unité affichée : `auto` (kWh si le coefficient est connu, sinon m³), `kwh` ou `m3` | `auto` |
 | `pulse_volume` | Volume d'une impulsion, pour un compteur en impulsions (Gazpar : 10 litres) | `0.01` |
 | `index_offset` | Index de départ en m³, ajouté à l'**index affiché** pour qu'il corresponde à celui du Gazpar (le ZiPulses compte depuis 0 à son appairage). Sans effet sur les consommations | — |
+| `currency` | Symbole de la monnaie, texte libre de 5 caractères au plus (`CHF`, `$`, `£`…). Le symbole seulement : les montants ne sont pas convertis, saisissez les prix dans cette monnaie | `€` |
 | `price` | Prix du kWh de gaz TTC, en €/kWh : passe avant les deux suivants | — |
 | `price_entity` | …ou entité du prix (`input_number` en €/kWh, ou en €/m³ si son unité le dit) | — |
 | `energy_prices` | Sinon, prendre le prix du gaz réglé dans le **tableau Énergie** | `true` |
