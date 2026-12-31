@@ -33,7 +33,6 @@
 # Carte Gazpar
 
 [![Release](https://img.shields.io/github/v/release/Marlboro62/gazpar-card)](https://github.com/Marlboro62/gazpar-card/releases)
-[![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://hacs.xyz/)
 [![Marketplace Default](https://img.shields.io/badge/Marketplace-Default-41BDF5.svg)](https://www.home-assistant.io/integrations/marketplace/)
 [![Licence](https://img.shields.io/github/license/Marlboro62/gazpar-card)](LICENSE)
 [![Home Assistant 2024.1+](https://img.shields.io/badge/Home%20Assistant-2024.1%2B-41BDF5.svg)](https://www.home-assistant.io/)
@@ -68,17 +67,15 @@ Même présentation que la [Carte ZLinky](https://github.com/Marlboro62/ZLinky-C
 
 ## Installation
 
-### Avec HACS
+### Avec le Marketplace
 
-La carte fait partie du catalogue par défaut de HACS.
+La carte fait partie du catalogue par défaut du Marketplace.
 
-[![Ouvrir dans HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Marlboro62&repository=gazpar-card&category=plugin)
+[![Ouvrir dans Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Marlboro62&repository=gazpar-card&category=plugin)
 
-1. Ouvrez **HACS** et cherchez **Carte Gazpar** (ou cliquez sur le bouton ci-dessus).
+1. Ouvrez **Paramètres › Marketplace** (appelé HACS avant la version 2026.11) et cherchez **Carte Gazpar** (ou cliquez sur le bouton ci-dessus).
 2. Installez-la, puis rechargez la page (**Ctrl+F5**).
 3. Ajoutez la carte **Carte Gazpar** à un tableau de bord : l'éditeur propose le compteur de gaz qu'il trouve.
-
-Si la carte n'apparaît pas encore dans la recherche, ajoutez-la comme dépôt personnalisé : menu ⋮ › **Dépôts personnalisés**, adresse `https://github.com/Marlboro62/gazpar-card`, catégorie **Tableau de bord** (Lovelace).
 
 ### Manuellement
 
